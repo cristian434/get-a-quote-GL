@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good.Lab Instant Quote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   Good.Lab Instant Quote — V4 (HubSpot form dc9ab027 — all fields mapped)
+   V4: new result design (What we heard · Deliverables · Estimated investment),
+       prices + "What you get" texts from the "GoodLab - Get a quote" sheet,
+       one color per solution, investment bar split by each solution's share of the price.
+   "Schedule a free consultation" links to https://getgoodlab.com/meet (CONFIG.ctaMode).
+   Embeddable in Webflow via iframe (see webflow-embed.html).
+
+   WHERE TO EDIT
+   - HubSpot form connection + field mapping → HUBSPOT block (script, bottom of file)
+   - Pricing + "What you get" copy            → CONFIG block (script, bottom of file)
+   ============================================================ */
+:root{
+  --navy:#15337a;          /* card blue */
+  --navy-2:#1d3f8c;        /* pill fill */
+  --ink:#0f2347;           /* dark text */
+  --line:rgba(255,255,255,.38);
+  --field:#f5f8fe;
+  --cta:#c6d9f8;
+  --cta-hover:#d8e5fb;
+  --green:#5bc39a;
+  --sand:#f5f4f2;
+  --muted:#5d6577;
+  --err:#ffb4a8;
+  --radius:12px;
+}
+*{box-sizing:border-box;margin:0}
+html,body{background:transparent}
+body{font-family:"Figtree",system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit}
+
+.card{background:var(--navy);border-radius:var(--radius);padding:44px 38px 38px}
+h2{font-weight:500;font-size:clamp(28px,4.2vw,42px);line-height:1.15;letter-spacing:-.01em;margin-bottom:26px}
+
+/* ---------- form ---------- */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px 28px;margin-bottom:22px}
+.field{display:flex;flex-direction:column;gap:8px}
+.q{font-size:15px;font-weight:500;margin-bottom:12px;display:block}
+.field>label{font-size:15px;font-weight:500}
+.block{margin-bottom:26px}
+input[type=text],input[type=email],input[type=tel],select{
+  width:100%;height:54px;border-radius:8px;border:1.5px solid transparent;background:var(--field);
+  padding:0 14px;font-size:17px;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+input::placeholder{color:#8a93a6}
+input:focus,select:focus{box-shadow:0 0 0 3px rgba(198,217,248,.55)}
+input:disabled{opacity:.55;cursor:not-allowed}
+.selectwrap{position:relative}
+select{appearance:none;-webkit-appearance:none;padding-right:44px;cursor:pointer}
+select:invalid,select.placeholder{color:#8a93a6}
+.selectwrap svg{position:absolute;right:16px;top:50%;transform:translateY(-50%);pointer-events:none}
+
+.pills{display:grid;gap:12px}
+.rev-hint{font-size:14px;color:#a9c3f0;margin-top:2px;min-height:20px}
+.rev-hint strong{color:#fff;font-weight:500}
+.pills.sol{display:flex;flex-wrap:wrap}
+.pill{
+  height:54px;padding:0 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--navy-2);
+  color:#fff;font-size:17px;cursor:pointer;transition:background .15s,color .15s,border-color .15s;white-space:nowrap}
+.pills.sol .pill{flex:1 1 calc(20% - 12px);min-width:fit-content}
+.pill:hover{border-color:rgba(255,255,255,.7)}
+.pill[aria-pressed=true]{background:var(--cta);border-color:var(--cta);color:var(--ink);font-weight:500}
+.pill:focus-visible{outline:3px solid rgba(198,217,248,.7);outline-offset:2px}
+
+.provider{display:grid;grid-template-columns:116px 112px;gap:12px}
+.other-box{margin-top:16px}
+.other-box[hidden]{display:none}
+
+.err-msg{color:var(--err);font-size:14px;margin-top:8px;display:none}
+.has-err .err-msg{display:block}
+.has-err input,.has-err select{border-color:var(--err)}
+.has-err .pill{border-color:var(--err)}
+.form-err{color:var(--err);font-size:15px;margin-top:16px;display:none;line-height:1.45}
+.form-err.show{display:block}
+.legal{font-size:13px;line-height:1.5;color:#a9c3f0;margin-top:18px;max-width:640px}
+.legal a{color:#c6d9f8;text-underline-offset:2px}
+
+.btn{
+  display:inline-flex;align-items:center;gap:10px;height:58px;padding:0 24px;border:0;border-radius:8px;
+  background:var(--cta);color:var(--ink);font-size:18px;font-weight:500;cursor:pointer;text-decoration:none;
+  transition:background .15s,transform .15s}
+.btn:hover{background:var(--cta-hover)}
+.btn:active{transform:translateY(1px)}
+.btn svg{transition:transform .2s}
+.btn:hover svg{transform:translateX(3px)}
+.btn[disabled]{opacity:.7;cursor:progress}
+.spinner{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(15,35,71,.25);border-top-color:var(--ink);animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- result (design: Base.pdf) ---------- */
+#result{display:none;color:var(--r-body);max-width:100%;overflow:hidden}
+#result.show{display:block;animation:rise .45s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+:root{
+  --r-card:#f7f6f4;        /* What we heard / Deliverables card */
+  --r-card-blue:#eef5fc;   /* Estimated investment card */
+  --r-heading:#05253e;     /* card headings */
+  --r-blue:#003581;        /* labels, deliverable titles, price */
+  --r-body:#000;           /* answers and descriptions */
+  --r-gray:#626870;        /* complexity labels, notes */
+  --r-teal:#2dc9a0;        /* kicker square */
+}
+.r-card{background:var(--r-card);border-radius:var(--radius);padding:38px 46px 36px}
+.r-card + .r-card{margin-top:72px}
+.r-card.invest{background:var(--r-card-blue)}
+.kicker{font-family:"DM Mono",ui-monospace,monospace;font-size:13px;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:12px;color:#000}
+.kicker::before{content:"";width:9px;height:9px;background:var(--r-teal);flex:none}
+.r-card h3{font-weight:600;font-size:clamp(26px,3.4vw,34px);line-height:1.15;letter-spacing:-.01em;color:var(--r-heading);margin:34px 0 26px}
+.r-label{font-size:clamp(18px,2.2vw,22px);color:var(--r-blue);line-height:1.35}
+.r-value{font-size:clamp(18px,2.2vw,22px);color:var(--r-body);line-height:1.4;margin-top:6px}
+.r-row + .r-row{margin-top:24px}
+
+.deliv{list-style:none;padding:0;margin:0}
+.deliv > li{display:grid;grid-template-columns:24px 1fr;column-gap:20px}
+.deliv > li + li{margin-top:30px}
+.deliv .sw{width:24px;height:24px;margin-top:3px}
+.deliv .d-title{font-size:clamp(18px,2.2vw,22px);font-weight:600;color:var(--r-blue);line-height:1.35}
+.deliv .d-sub{font-size:clamp(16px,2vw,20px);color:var(--r-body);line-height:1.45;margin-top:4px}
+.deliv .d-t{font-size:clamp(16px,2vw,20px);font-weight:600;color:var(--r-body);line-height:1.4;margin-top:14px}
+
+.amount{font-family:"DM Mono",ui-monospace,monospace;font-weight:500;font-size:clamp(22px,7.2vw,62px);color:var(--r-blue);text-align:center;letter-spacing:-.02em;margin:6px 0 22px;font-variant-numeric:tabular-nums;line-height:1.1;overflow-wrap:anywhere}
+.track{position:relative;height:11px;background:#fff}
+.track .seg{position:absolute;top:0;bottom:0;transition:left .8s cubic-bezier(.2,.8,.2,1),width .8s cubic-bezier(.2,.8,.2,1)}
+.track-labels{display:flex;justify-content:space-between;font-size:15px;color:var(--r-gray);margin-top:10px}
+.track-labels span:last-child{text-align:right}
+.note{font-size:14px;color:var(--r-gray);margin-top:18px;line-height:1.5}
+
+.r-actions{margin-top:40px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
+.btn.sm{height:56px;font-size:17px;background:var(--r-blue);color:#fff}
+.btn.sm:hover{background:#0a47a3}
+.again{color:var(--r-blue);font-size:15px;background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:8px 0}
+
+/* ---------- mobile ---------- */
+@media (max-width:640px){
+  .card{padding:30px 20px 26px}
+  .r-card{padding:28px 22px 26px}
+  .r-card + .r-card{margin-top:40px}
+  .r-card h3{margin:24px 0 20px}
+  .deliv > li{grid-template-columns:18px 1fr;column-gap:14px}
+  .deliv .sw{width:18px;height:18px}
+  .grid2{grid-template-columns:1fr;gap:18px}
+  .pills.sol{gap:10px}
+  .pills.sol .pill{flex:1 1 auto;padding:0 18px}
+  .provider{grid-template-columns:1fr 1fr}
+  .pill,input[type=text],input[type=email],input[type=tel],select{height:52px;font-size:16px}
+  .btn{width:100%;justify-content:center}
+  .r-actions{flex-direction:column;align-items:stretch;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===================== FORM =====================
+     Every input here maps to a HubSpot field in HUBSPOT.buildFields() (script below).
+     If you add or rename an input, update that function too. -->
+<form id="quote" class="card" novalidate>
+  <h2>Share project details</h2>
+
+  <div class="grid2">
+    <div class="field" data-f="firstName"><label for="firstName">First Name*</label><input id="firstName" name="firstName" type="text" autocomplete="given-name" required><p class="err-msg">Required</p></div>
+    <div class="field" data-f="lastName"><label for="lastName">Last Name*</label><input id="lastName" name="lastName" type="text" autocomplete="family-name" required><p class="err-msg">Required</p></div>
+    <div class="field" data-f="company"><label for="company">Company Name*</label><input id="company" name="company" type="text" autocomplete="organization" required><p class="err-msg">Required</p></div>
+    <div class="field" data-f="email"><label for="email">Work Email*</label><input id="email" name="email" type="email" autocomplete="email" required><p class="err-msg" id="emailErr">Enter a valid work email</p></div>
+  </div>
+
+  <div class="block field" data-f="industry">
+    <label for="industry">What industry are you in?*</label>
+    <div class="selectwrap">
+      <select id="industry" name="industry" class="placeholder"><option value="">Select your industry</option></select>
+      <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><path d="M1 1l8 8 8-8" stroke="#5d6577" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <p class="err-msg">Select your industry</p>
+  </div>
+
+  <!-- Open box, same as the HubSpot field. The app reads the number to pick the revenue range. -->
+  <div class="block field" data-f="revenue">
+    <label for="revenue">What is your annual revenue?*</label>
+    <input id="revenue" name="revenue" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. $250M, 1.5B or 40,000,000">
+    <p class="rev-hint" id="revHint" aria-live="polite"></p>
+    <p class="err-msg">Enter your annual revenue, e.g. $250M or 1.5B</p>
+  </div>
+
+  <div class="block" data-f="solutions">
+    <span class="q" id="solLabel">What solutions are you interested in?*</span>
+    <div class="pills sol" role="group" aria-labelledby="solLabel" id="solutions"></div>
+    <p class="err-msg">Pick at least one solution</p>
+  </div>
+
+  <!-- Shown only when "Other" is selected -->
+  <div class="block field other-box" data-f="otherNeeds" id="otherBox" hidden>
+    <label for="otherNeeds">Describe what "other" type of solution you're looking for.*</label>
+    <input id="otherNeeds" name="otherNeeds" type="text" placeholder="e.g. ISO 14001, product carbon footprint, ESG due diligence">
+    <p class="err-msg">Tell us what you need</p>
+  </div>
+
+  <div class="block" data-f="provider">
+    <span class="q" id="provLabel">Are you working with another provider today?*</span>
+    <div class="provider" role="radiogroup" aria-labelledby="provLabel">
+      <button type="button" class="pill" data-prov="yes" role="radio" aria-checked="false" aria-pressed="false">Yes</button>
+      <button type="button" class="pill" data-prov="no" role="radio" aria-checked="false" aria-pressed="false">No</button>
+    </div>
+    <p class="err-msg">Select Yes or No</p>
+  </div>
+
+  <!-- Shown only when the answer above is "Yes" (same as the HubSpot form's dependent field) -->
+  <div class="block field other-box" data-f="providerName" id="providerBox" hidden>
+    <label for="providerName">What is the name of the provider?*</label>
+    <input id="providerName" name="providerName" type="text" autocomplete="off" placeholder="e.g. a consultancy or software platform">
+    <p class="err-msg">Enter the provider's name</p>
+  </div>
+
+  <button class="btn" type="submit" id="submitBtn" style="margin-top:12px">
+    <span>Get your quote</span>
+    <svg width="18" height="16" viewBox="0 0 18 16" fill="none"><path d="M1 8h15M10 1.5 16.5 8 10 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <p class="form-err" id="formErr" role="alert"></p>
+  <p class="legal" id="legal"></p>
+</form>
+
+<!-- ===================== RESULT =====================
+     1. What we heard   → summary of the answers
+     2. Deliverables    → one entry per chosen solution, with its color (CONFIG.solutions[].color)
+     3. Investment      → price + bar split by each solution's share of the price
+-->
+<section id="result" aria-live="polite">
+  <div class="r-card" id="heard">
+    <div class="kicker">What we heard</div>
+    <h3>Project overview</h3>
+    <div class="r-row"><p class="r-label" id="sumCompany"></p></div>
+    <div class="r-row"><p class="r-label">Requirements</p><p class="r-value" id="sumReqs"></p></div>
+    <div class="r-row"><p class="r-label">Current Partner or Provider</p><p class="r-value" id="sumProvider"></p></div>
+  </div>
+
+  <div class="r-card" id="deliverables">
+    <div class="kicker">What you get from Good.Lab</div>
+    <h3>Deliverables</h3>
+    <ul class="deliv" id="benefits"></ul>
+  </div>
+
+  <div class="r-card invest" id="invest">
+    <div class="kicker">Estimated investment</div>
+    <h3>For all deliverables above</h3>
+    <div class="amount" id="amount">$0</div>
+    <div class="track" id="track" aria-hidden="true"></div>
+    <div class="track-labels"><span>Lower complexity</span><span>Higher complexity</span></div>
+    <p class="note" id="note"></p>
+    <div class="r-actions">
+      <a class="btn sm" id="ctaBtn" href="#" target="_top">
+        <span>Schedule a free consultation</span>
+        <svg width="18" height="16" viewBox="0 0 18 16" fill="none"><path d="M1 8h15M10 1.5 16.5 8 10 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <button type="button" class="again" id="againBtn">Edit details</button>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ============================================================
+   HUBSPOT — form connection
+   ------------------------------------------------------------
+   The app keeps its own design and sends each submission to a
+   HubSpot form through HubSpot's Forms Submission API (v3).
+   It does NOT load HubSpot's embed script (js.hsforms.net /
+   hbspt.forms.create), because that would replace this design
+   with HubSpot's stock form. The submission still lands in
+   HubSpot exactly like a normal form fill: it shows up under
+   Marketing › Forms › [form] › Submissions, creates/updates the
+   contact, and fires the form's workflows and notifications.
+
+   ┌──────────────────────────────────────────────────────────┐
+   │ STATUS: CONNECTED — form dc9ab027-…, all fields mapped   │
+   └──────────────────────────────────────────────────────────┘
+
+   FIELD MAP  (app question → HubSpot internal name → value sent)
+     First name        → firstname        → text
+     Last name         → lastname         → text
+     Company name      → company          → text
+     Email             → email            → text
+     Industry          → industry  (COMPANY property, objectTypeId "0-2")
+                                          → HubSpot option VALUE (e.g. "MACHINERY").
+                                            The dropdown is built from CONFIG.industries,
+                                            copied from the form (company property).
+     Annual revenue    → annualrevenue    → exactly what the visitor typed, e.g. "$250M"
+                                            (open single-line text field in HubSpot).
+                                            The app also reads the number to pick the
+                                            revenue range (see parseRevenue / CONFIG.revenueTiers).
+     Solutions         → product_interest__contact_ → option VALUES joined with ";"
+                                            (each solution's hsValue in CONFIG.solutions)
+     Other text box    → please_describe_what_other_type_of_solution_youre_looking_for → text
+                         (shown only when "Other" is picked; a dependent field in HubSpot)
+     Provider Yes/No   → are_you_working_with_another_provider_today → "true" / "false"
+     Provider name     → what_is_the_name_of_the_provider → text
+                         (shown only when the answer is Yes; required in HubSpot then)
+
+   All of these are required on the HubSpot form, so the app requires
+   them too.
+
+   OBJECT TYPE — the most common reason submissions don't arrive
+     Every field is sent with an objectTypeId: "0-1" for Contact properties,
+     "0-2" for Company properties. On this form everything is Contact except
+     industry (Company). A mismatch makes HubSpot reject the entire submission.
+
+   IF THE FORM CHANGES IN HUBSPOT
+   • New/renamed option: dropdown, radio and checkbox fields only accept
+     the option VALUES set in HubSpot (not the labels people see). Update
+     CONFIG.industries / CONFIG.solutions[].hsValue to match exactly.
+     Note: the "Materiality Assessment" value in HubSpot contains hidden
+     characters (a non-breaking space and a zero-width space); it's copied
+     exactly below — fix it in HubSpot and here together if you clean it up.
+   • New field: add it to the form in HubSpot, get its internal name
+     (Settings › Properties › [property] › Internal name), add an input
+     above if needed, and add f("internal_name", value) in buildFields().
+   • Other form: paste portalId / formId / region from the form's
+     embed code (Share › Embed code). Empty IDs = not connected
+     (nothing sent; dataLayer hubspot_status: "skipped").
+
+   TEST
+   Submit once with a real work email, then check
+   HubSpot › Marketing › Forms › [form] › Submissions.
+   Errors are logged in the browser console as
+   "[goodlab-quote] HubSpot …".
+   ============================================================ */
+const HUBSPOT = {
+  // ▼▼▼ HUBSPOT FORM ▼▼▼
+  portalId: "22563841",
+  formId:   "dc9ab027-032f-4179-b8c1-81d435d38133",
+  region:   "na1",            // na1 → api.hsforms.com · eu1 → api-eu1.hsforms.com
+  // ▲▲▲
+
+  // Connected only when both IDs are filled in.
+  get enabled(){ return !!(this.portalId.trim() && this.formId.trim()); },
+
+  // If HubSpot is unreachable or rejects the data for a reason the visitor
+  // can't fix (e.g. a field changed in HubSpot), still show the quote.
+  // The failure is logged and sent to the dataLayer as hubspot_status: "error".
+  showQuoteOnError: true,
+
+  pageName: "Good.Lab Instant Quote",
+
+  // Consent: this form has no GDPR/consent settings in HubSpot, so none is sent.
+  // If Good.Lab turns them on, paste the matching object here, e.g.
+  //   { legitimateInterest: { value: true, subscriptionTypeId: 69695126,
+  //       legalBasis: "LEGITIMATE_INTEREST_PQL", text: "…" } }
+  consent: null,
+  // Shown under the submit button (HTML allowed).
+  privacyHtml: 'By clicking submit, you agree that Good.Lab may use the contact information you provided to contact you about our products and services in the future. For information on how to unsubscribe and our privacy practices, please review our <a href="https://getgoodlab.com/privacy-statement/" target="_blank" rel="noopener">Privacy Policy</a>.',
+
+  endpoint(){
+    const host = this.region === "na1" ? "api.hsforms.com" : `api-${this.region}.hsforms.com`;
+    return `https://${host}/submissions/v3/integration/submit/${this.portalId}/${this.formId}`;
+  },
+
+  // Maps the app's answers to HubSpot internal field names.
+  // f(name, value, objectTypeId) skips empty values.
+  // objectTypeId MUST match the property's object on the form, or HubSpot rejects the
+  // WHOLE submission: "0-1" = Contact property (default), "0-2" = Company property.
+  // (In the form editor, each field shows a "Contact Property" / "Company Property" tag.)
+  buildFields(d){
+    const out = [];
+    const f = (name, value, objectTypeId = "0-1") => { if (value != null && String(value).trim() !== "") out.push({ objectTypeId, name, value: String(value) }); };
+
+    f("firstname", d.firstName);
+    f("lastname",  d.lastName);
+    f("company",   d.company);
+    f("email",     d.email);
+    f("industry",  d.industry, "0-2");                    // COMPANY property on this form → "0-2". HubSpot option value
+    f("annualrevenue", d.revenueText);                    // exactly what the visitor typed (open text field)
+    f("product_interest__contact_", d.solutionValues.join(";"));   // checkbox: values joined with ";"
+    f("are_you_working_with_another_provider_today", d.provider);  // "true" | "false"
+
+    // Dependent fields (only shown/sent when their trigger answer is chosen, like in HubSpot)
+    f("what_is_the_name_of_the_provider", d.providerName);                              // when provider = Yes (required in HubSpot)
+    f("please_describe_what_other_type_of_solution_youre_looking_for", d.otherNeeds);   // when "Other" is selected
+
+    // ── Not on the form yet. Add the field in HubSpot first, then uncomment: ──
+    // ["utm_source","utm_medium","utm_campaign","utm_term","utm_content","gclid","msclkid"].forEach(k => f(k, d.tracking[k]));
+    return out;
+  }
+};
+
+/* ============================================================
+   CONFIG — pricing + "What you get" copy from the "GoodLab - Get a quote" sheet
+   (columns: Solution · Price Range · Title 1 · Subtitle 1 · Title 2 · Subtitle 2 · Title 3 · Subtitle 3).
+
+   SOURCE (Dec 14, 2026): "GoodLab - Get a quote - Sheet1" CSV — price ranges and all
+   "What you get" texts for every solution that has a row in it:
+     EcoVadis 15,000–25,000 · GHG 15,000–40,000 · CDP 15,000–30,000 · CA SB 253 15,000–40,000
+     EPR 20,000–40,000 · Sustainability Reporting 15,000–25,000
+     Target Setting (SBTi) 10,000–30,000 → used for "SBTi"
+     "GHG Target Setting" uses the GHG row (15,000–40,000, same texts as GHG Scope 1,2,3)
+   Not in the CSV (see the report): Decarbonization Roadmap and Materiality Assessment keep
+   the HubSpot product-list prices (22,000 and 15,000–25,000) with placeholder copy;
+   CSRD and Other have no price and no copy (scoped on the consultation call).
+   A single price is written as [price, price].
+
+   Each solution:
+     label    → text on the form button (same as the HubSpot checkbox label)
+     hsValue  → HubSpot option VALUE for product_interest__contact_ (must match exactly)
+     sheet    → the solution's row name in the sheet (for reference)
+     range    → [low, high] USD from "Price Range". null = no row in the sheet yet →
+                shown as "scoped on your consultation call" and left out of the total/bar.
+     color    → its color in Deliverables and in the investment bar (Colors.pdf;
+                solutions not in Colors.pdf use shades from the same palette)
+     get      → [Title 1, Subtitle 1, Title 2, Subtitle 2, Title 3, Subtitle 3]
+                Title 1 is the deliverable's heading; Titles 2–3 are shown in bold.
+   To update prices or copy: edit range / get here (the sheet does not sync automatically).
+   ============================================================ */
+// Title 2 / Subtitle 2 / Title 3 / Subtitle 3 shared by most rows of the CSV
+const COMMON_GET = ["Audit-Ready Documentation", "Every figure backed by methodology and evidence you can reuse",
+                    "White-Glove Support", "Good.Lab team expertise by your side every step of the way"];
+const PLATFORM_GET = ["Audit-Ready Documentation, Built on the Good.Lab Platform", "Every figure backed by methodology and evidence you can reuse",
+                      "White-Glove Support", "Good.Lab team expertise by your side every step of the way"];
+const SCOPED = "Scope and pricing confirmed on your consultation call";   // solutions with no price
+const CONFIRM = "Final scope confirmed on your consultation call";        // priced solutions with no sheet copy yet
+
+const CONFIG = {
+  // "Schedule a free consultation" button
+  // ------------------------------------------------------------
+  // ctaMode: "link"   → the button opens consultationUrl in the same tab (V3 default).
+  //          "scroll" → the button scrolls the Webflow page to meetingSectionId (V2 behaviour);
+  //                     consultationUrl is then only the fallback if that section is missing.
+  ctaMode: "link",
+  // meetingSectionId (only used with ctaMode "scroll"): ID of the Webflow section the button scrolls to (no "#", no ".").
+  //   Webflow: select the section › Settings panel (gear icon) › ID.
+  //   Works when this app is pasted straight into a Webflow Code Embed, and when it's
+  //   loaded through webflow-embed.html (iframe) — there the embed's SCROLL_TARGET_ID
+  //   must be the same ID.
+  // consultationUrl: full URL the button opens. Must start with https://.
+  //   utm_source=instant-quote is added so the visit shows up in analytics;
+  //   set ctaAddUtm to false to link to the exact URL.
+  meetingSectionId: "form-meet-GL",
+  consultationUrl:  "https://getgoodlab.com/meet",
+  ctaAddUtm: true,
+  navSelector: ".w-nav",   // sticky/fixed navbar to stop below (Webflow Navbar component)
+  navGap: 20,              // px of breathing room below the nav
+  // Investment bar: white margin at the start and the end (in % of the bar's width).
+  // The colored middle (barStart → barEnd) is split between the chosen solutions,
+  // each one's length in proportion to its price (middle of its range).
+  barStart: 10,
+  barEnd:   90,
+  disclaimer: "Initial estimate based on similar Good.Lab projects. Final pricing is confirmed after a short scoping call.",
+
+  // Revenue doesn't change price (per sheet). Used for the summary ("$750M Revenue").
+  // The visitor types revenue freely; the app reads the amount and picks the range where
+  // min <= amount < max (USD). Edit min/max here to move the boundaries.
+  revenueTiers: [
+    { id: "lt10m",   label: "Under $10M",  min: 0,     max: 10e6,     bar: [6, 52] },
+    { id: "10-100m", label: "$10M–$100M",  min: 10e6,  max: 100e6,    bar: [14, 66] },
+    { id: "100m-1b", label: "$100M–$1B",   min: 100e6, max: 1e9,      bar: [13, 87] },
+    { id: "gt1b",    label: "$1B+",        min: 1e9,   max: Infinity, bar: [36, 96] }
+  ],
+
+  // [label shown, HubSpot value] — copied from the HubSpot form's "industry" field (company property).
+  industries: [
+    ["Accounting", "ACCOUNTING"],
+    ["Airlines/Aviation", "AIRLINES_AVIATION"],
+    ["Alternative Dispute Resolution", "ALTERNATIVE_DISPUTE_RESOLUTION"],
+    ["Alternative Medicine", "ALTERNATIVE_MEDICINE"],
+    ["Animation", "ANIMATION"],
+    ["Apparel & Fashion", "APPAREL_FASHION"],
+    ["Architecture & Planning", "ARCHITECTURE_PLANNING"],
+    ["Arts and Crafts", "ARTS_AND_CRAFTS"],
+    ["Automotive", "AUTOMOTIVE"],
+    ["Aviation & Aerospace", "AVIATION_AEROSPACE"],
+    ["Banking", "BANKING"],
+    ["Biotechnology", "BIOTECHNOLOGY"],
+    ["Broadcast Media", "BROADCAST_MEDIA"],
+    ["Building Materials", "BUILDING_MATERIALS"],
+    ["Business Supplies and Equipment", "BUSINESS_SUPPLIES_AND_EQUIPMENT"],
+    ["Capital Markets", "CAPITAL_MARKETS"],
+    ["Chemicals", "CHEMICALS"],
+    ["Civic & Social Organization", "CIVIC_SOCIAL_ORGANIZATION"],
+    ["Civil Engineering", "CIVIL_ENGINEERING"],
+    ["Commercial Real Estate", "COMMERCIAL_REAL_ESTATE"],
+    ["Computer & Network Security", "COMPUTER_NETWORK_SECURITY"],
+    ["Computer Games", "COMPUTER_GAMES"],
+    ["Computer Hardware", "COMPUTER_HARDWARE"],
+    ["Computer Networking", "COMPUTER_NETWORKING"],
+    ["Computer Software", "COMPUTER_SOFTWARE"],
+    ["Internet", "INTERNET"],
+    ["Construction", "CONSTRUCTION"],
+    ["Consumer Electronics", "CONSUMER_ELECTRONICS"],
+    ["Consumer Goods", "CONSUMER_GOODS"],
+    ["Consumer Services", "CONSUMER_SERVICES"],
+    ["Cosmetics", "COSMETICS"],
+    ["Dairy", "DAIRY"],
+    ["Defense & Space", "DEFENSE_SPACE"],
+    ["Design", "DESIGN"],
+    ["Education Management", "EDUCATION_MANAGEMENT"],
+    ["E-Learning", "E_LEARNING"],
+    ["Electrical/Electronic Manufacturing", "ELECTRICAL_ELECTRONIC_MANUFACTURING"],
+    ["Entertainment", "ENTERTAINMENT"],
+    ["Environmental Services", "ENVIRONMENTAL_SERVICES"],
+    ["Events Services", "EVENTS_SERVICES"],
+    ["Executive Office", "EXECUTIVE_OFFICE"],
+    ["Facilities Services", "FACILITIES_SERVICES"],
+    ["Farming", "FARMING"],
+    ["Financial Services", "FINANCIAL_SERVICES"],
+    ["Fine Art", "FINE_ART"],
+    ["Fishery", "FISHERY"],
+    ["Food & Beverages", "FOOD_BEVERAGES"],
+    ["Food Production", "FOOD_PRODUCTION"],
+    ["Fund-Raising", "FUND_RAISING"],
+    ["Furniture", "FURNITURE"],
+    ["Gambling & Casinos", "GAMBLING_CASINOS"],
+    ["Glass, Ceramics & Concrete", "GLASS_CERAMICS_CONCRETE"],
+    ["Government Administration", "GOVERNMENT_ADMINISTRATION"],
+    ["Government Relations", "GOVERNMENT_RELATIONS"],
+    ["Graphic Design", "GRAPHIC_DESIGN"],
+    ["Health, Wellness and Fitness", "HEALTH_WELLNESS_AND_FITNESS"],
+    ["Higher Education", "HIGHER_EDUCATION"],
+    ["Hospital & Health Care", "HOSPITAL_HEALTH_CARE"],
+    ["Hospitality", "HOSPITALITY"],
+    ["Human Resources", "HUMAN_RESOURCES"],
+    ["Import and Export", "IMPORT_AND_EXPORT"],
+    ["Individual & Family Services", "INDIVIDUAL_FAMILY_SERVICES"],
+    ["Industrial Automation", "INDUSTRIAL_AUTOMATION"],
+    ["Information Services", "INFORMATION_SERVICES"],
+    ["Information Technology and Services", "INFORMATION_TECHNOLOGY_AND_SERVICES"],
+    ["Insurance", "INSURANCE"],
+    ["International Affairs", "INTERNATIONAL_AFFAIRS"],
+    ["International Trade and Development", "INTERNATIONAL_TRADE_AND_DEVELOPMENT"],
+    ["Investment Banking", "INVESTMENT_BANKING"],
+    ["Investment Management", "INVESTMENT_MANAGEMENT"],
+    ["Judiciary", "JUDICIARY"],
+    ["Law Enforcement", "LAW_ENFORCEMENT"],
+    ["Law Practice", "LAW_PRACTICE"],
+    ["Legal Services", "LEGAL_SERVICES"],
+    ["Legislative Office", "LEGISLATIVE_OFFICE"],
+    ["Leisure, Travel & Tourism", "LEISURE_TRAVEL_TOURISM"],
+    ["Libraries", "LIBRARIES"],
+    ["Logistics and Supply Chain", "LOGISTICS_AND_SUPPLY_CHAIN"],
+    ["Luxury Goods & Jewelry", "LUXURY_GOODS_JEWELRY"],
+    ["Machinery", "MACHINERY"],
+    ["Management Consulting", "MANAGEMENT_CONSULTING"],
+    ["Maritime", "MARITIME"],
+    ["Market Research", "MARKET_RESEARCH"],
+    ["Marketing and Advertising", "MARKETING_AND_ADVERTISING"],
+    ["Mechanical or Industrial Engineering", "MECHANICAL_OR_INDUSTRIAL_ENGINEERING"],
+    ["Media Production", "MEDIA_PRODUCTION"],
+    ["Medical Devices", "MEDICAL_DEVICES"],
+    ["Medical Practice", "MEDICAL_PRACTICE"],
+    ["Mental Health Care", "MENTAL_HEALTH_CARE"],
+    ["Military", "MILITARY"],
+    ["Mining & Metals", "MINING_METALS"],
+    ["Motion Pictures and Film", "MOTION_PICTURES_AND_FILM"],
+    ["Museums and Institutions", "MUSEUMS_AND_INSTITUTIONS"],
+    ["Music", "MUSIC"],
+    ["Nanotechnology", "NANOTECHNOLOGY"],
+    ["Newspapers", "NEWSPAPERS"],
+    ["Non-Profit Organization Management", "NON_PROFIT_ORGANIZATION_MANAGEMENT"],
+    ["Oil & Energy", "OIL_ENERGY"],
+    ["Online Media", "ONLINE_MEDIA"],
+    ["Outsourcing/Offshoring", "OUTSOURCING_OFFSHORING"],
+    ["Package/Freight Delivery", "PACKAGE_FREIGHT_DELIVERY"],
+    ["Packaging and Containers", "PACKAGING_AND_CONTAINERS"],
+    ["Paper & Forest Products", "PAPER_FOREST_PRODUCTS"],
+    ["Performing Arts", "PERFORMING_ARTS"],
+    ["Pharmaceuticals", "PHARMACEUTICALS"],
+    ["Philanthropy", "PHILANTHROPY"],
+    ["Photography", "PHOTOGRAPHY"],
+    ["Plastics", "PLASTICS"],
+    ["Political Organization", "POLITICAL_ORGANIZATION"],
+    ["Primary/Secondary Education", "PRIMARY_SECONDARY_EDUCATION"],
+    ["Printing", "PRINTING"],
+    ["Professional Training & Coaching", "PROFESSIONAL_TRAINING_COACHING"],
+    ["Program Development", "PROGRAM_DEVELOPMENT"],
+    ["Public Policy", "PUBLIC_POLICY"],
+    ["Public Relations and Communications", "PUBLIC_RELATIONS_AND_COMMUNICATIONS"],
+    ["Public Safety", "PUBLIC_SAFETY"],
+    ["Publishing", "PUBLISHING"],
+    ["Railroad Manufacture", "RAILROAD_MANUFACTURE"],
+    ["Ranching", "RANCHING"],
+    ["Real Estate", "REAL_ESTATE"],
+    ["Recreational Facilities and Services", "RECREATIONAL_FACILITIES_AND_SERVICES"],
+    ["Religious Institutions", "RELIGIOUS_INSTITUTIONS"],
+    ["Renewables & Environment", "RENEWABLES_ENVIRONMENT"],
+    ["Research", "RESEARCH"],
+    ["Restaurants", "RESTAURANTS"],
+    ["Retail", "RETAIL"],
+    ["Security and Investigations", "SECURITY_AND_INVESTIGATIONS"],
+    ["Semiconductors", "SEMICONDUCTORS"],
+    ["Shipbuilding", "SHIPBUILDING"],
+    ["Sporting Goods", "SPORTING_GOODS"],
+    ["Sports", "SPORTS"],
+    ["Staffing and Recruiting", "STAFFING_AND_RECRUITING"],
+    ["Supermarkets", "SUPERMARKETS"],
+    ["Telecommunications", "TELECOMMUNICATIONS"],
+    ["Textiles", "TEXTILES"],
+    ["Think Tanks", "THINK_TANKS"],
+    ["Tobacco", "TOBACCO"],
+    ["Translation and Localization", "TRANSLATION_AND_LOCALIZATION"],
+    ["Transportation/Trucking/Railroad", "TRANSPORTATION_TRUCKING_RAILROAD"],
+    ["Utilities", "UTILITIES"],
+    ["Venture Capital & Private Equity", "VENTURE_CAPITAL_PRIVATE_EQUITY"],
+    ["Veterinary", "VETERINARY"],
+    ["Warehousing", "WAREHOUSING"],
+    ["Wholesale", "WHOLESALE"],
+    ["Wine and Spirits", "WINE_AND_SPIRITS"],
+    ["Wireless", "WIRELESS"],
+    ["Writing and Editing", "WRITING_AND_EDITING"],
+    ["Mobile Games", "MOBILE_GAMES"]
+  ],
+
+
+  // Same options, order and values as the HubSpot checkbox field product_interest__contact_.
+  // id "other" opens the "Describe what other type…" box.
+  solutions: [
+    { id: "sb253",       label: "CA SB 253 / SB 261",       hsValue: "Climate Risk Assessment",   sheet: "CA SB 253",
+      range: [15000, 40000], color: "#5a1a9c",
+      get: ["Required CA SB 253 Filing", "Scope 1-3 inventory, ready for third-party assurance", ...PLATFORM_GET] },
+    { id: "cdp",         label: "CDP",                      hsValue: "CDP",                       sheet: "CDP",
+      range: [15000, 30000], color: "#2dc9a0",
+      get: ["2027 CDP Disclosure", "Know with confidence that you disclosed what is needed", ...COMMON_GET] },
+    { id: "csrd",        label: "CSRD",                     hsValue: "CSRD",                      sheet: null,   // NOT IN CSV — no price, no copy
+      range: null, color: "#8fe3cc",                       // tint of CDP teal
+      get: ["CSRD", SCOPED, ...COMMON_GET] },
+    { id: "decarb",      label: "Decarbonization Roadmap",  hsValue: "Decarbonization Roadmap",   sheet: null,   // NOT IN CSV — price from HubSpot product list, placeholder copy
+      range: [22000, 22000], color: "#f5a675",             // tint of GHG orange
+      get: ["Decarbonization Roadmap", CONFIRM, ...COMMON_GET] },
+    { id: "ecovadis",    label: "EcoVadis",                 hsValue: "EcoVadis",                  sheet: "EcoVadis",
+      range: [15000, 25000], color: "#003581",
+      get: ["2027 EcoVadis Submission", "Gaps closed across all four pillars before you submit", ...COMMON_GET] },
+    { id: "epr",         label: "EPR",                      hsValue: "EPR",                       sheet: "EPR",
+      range: [20000, 40000], color: "#9e66d0",
+      get: ["Required EPR Filings", "State obligation map, PRO registration, and on-time reports", ...COMMON_GET] },
+    { id: "ghg",         label: "GHG Scope 1,2,3",          hsValue: "GHG Scope 3",               sheet: "GHG",
+      range: [15000, 40000], color: "#ed752f",
+      get: ["Precise GHG Footprint", "Audit-ready Scope 1, 2, and 3 emissions inventory", ...PLATFORM_GET] },
+    { id: "targets",     label: "GHG Target Setting",       hsValue: "Target Setting",            sheet: "GHG",   // uses the CSV's GHG row (as requested)
+      range: [15000, 40000], color: "#b0510f",             // shade of GHG orange
+      get: ["Precise GHG Footprint", "Audit-ready Scope 1, 2, and 3 emissions inventory", ...PLATFORM_GET] },
+    { id: "materiality", label: "Materiality Assessment",   hsValue: "Materiality\u00a0Assessment\u200b", sheet: null,   // exact HubSpot value (hidden characters) · NOT IN CSV — price from HubSpot product list, placeholder copy
+      range: [15000, 25000], color: "#c9a8ea",             // tint of EPR lavender
+      get: ["Materiality Assessment", CONFIRM, ...COMMON_GET] },
+    { id: "sbti",        label: "SBTi",                     hsValue: "SBTi",                      sheet: "Target Setting (SBTi)",
+      range: [10000, 30000], color: "#4fa98d",             // between CDP teal and Reporting green
+      get: ["SBTi-Aligned Targets", "Targets built on a solid inventory, managed through validation", ...COMMON_GET] },
+    { id: "reporting",   label: "Sustainability Reporting", hsValue: "Data & Teporting Blueprint", sheet: "Sustainability Reporting",
+      range: [15000, 25000], color: "#147259",
+      get: ["Annual Sustainability Report", "A single source of truth for all impacts and initiatives", ...COMMON_GET] },
+    { id: "other",       label: "Other",                    hsValue: "Other",                     sheet: null,   // no price by design
+      range: null, color: "#97a3b3",                       // neutral blue-gray
+      get: ["Other needs", "", ...COMMON_GET] }           // Subtitle 1 = what the visitor typed
+  ]
+  // In the CSV but NOT options on the HubSpot form (so not on the form here). To add one,
+  // add the option in HubSpot first, then add an entry above with its hsValue:
+  //   Supplier Compliance       $10,000–$30,000  color #7fa6de
+  //     get: ["Supplier Compliance Response Plan", "Customer request matrix prioritized by revenue at risk and deadline", ...COMMON_GET]
+  //   Sustainability Consulting $15,000–$50,000  color #2a5ca8
+  //     get: ["Strategy and Advisory", "Governance, policies, and targets that fit your business", ...COMMON_GET]
+};
+
+/* ============================================================
+   APP
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const state = { revenue: null, solutions: new Set(), provider: null };   // Set keeps click order
+const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
+
+// Passed in by webflow-embed.html: ?page= (full parent URL incl. UTMs) and ?hutk= (HubSpot tracking cookie).
+const QS = new URLSearchParams(location.search);
+const PARENT_PAGE = QS.get("page") || document.referrer || "";
+const HUTK = QS.get("hutk") || "";
+let PARENT_ORIGIN = "*";
+try { if (PARENT_PAGE) PARENT_ORIGIN = new URL(PARENT_PAGE).origin; } catch(_){}
+const toParent = msg => { try { parent.postMessage(msg, PARENT_ORIGIN); } catch(_){} };
+
+// Is the app inside an iframe (webflow-embed.html), or pasted straight into the Webflow page?
+const EMBEDDED = window.self !== window.top;
+
+// The Webflow page's document, if this code can reach it:
+// pasted directly → this document · same-domain iframe → parent's · other domain (Netlify) → null
+function pageDoc(){
+  if (!EMBEDDED) return document;
+  try { return parent.document; } catch(_) { return null; }
+}
+
+// Smooth-scroll a page element to just below the sticky/fixed navbar
+function scrollBelowNav(el, doc){
+  const win = doc.defaultView;
+  let off = CONFIG.navGap, n = doc.querySelector(CONFIG.navSelector);
+  while (n && n !== doc.body) {
+    const pos = win.getComputedStyle(n).position;
+    if (pos === "fixed" || pos === "sticky") { off += n.getBoundingClientRect().height; break; }
+    n = n.parentElement;
+  }
+  const top = el.getBoundingClientRect().top + win.pageYOffset - off;
+  win.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+
+// Analytics: pasted directly → push to this page's dataLayer; in an iframe the embed does it.
+function track(event, extra){
+  if (EMBEDDED) return;
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push(Object.assign({ event }, extra || {}));
+}
+
+function trackingParams(){
+  const out = {};
+  try {
+    const p = new URL(PARENT_PAGE || location.href).searchParams;
+    ["utm_source","utm_medium","utm_campaign","utm_term","utm_content","gclid","msclkid"].forEach(k => { if (p.get(k)) out[k] = p.get(k); });
+  } catch(_){}
+  return out;
+}
+
+// Build UI from config
+$("#legal").innerHTML = HUBSPOT.privacyHtml;
+
+const indSel = $("#industry");
+CONFIG.industries.forEach(([label, value]) => indSel.add(new Option(label, value)));
+indSel.addEventListener("change", () => { indSel.classList.toggle("placeholder", !indSel.value); clearErr("industry"); });
+
+// ── Annual revenue: open text box → amount → revenue range ──
+// Understands: "$250M", "250 million", "1.5B", "1,2 bn", "750k", "40,000,000",
+// ranges like "100-500M" or "between 50 and 80 million" (uses the middle) and "$1B+" / "over 1B" (uses the number).
+// A bare number under 1,000 with no unit (e.g. "250") is read as millions.
+function parseRevenue(text){
+  const t = String(text || "").toLowerCase().replace(/usd|us\$|\$|dollars?/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  const unitOf = u => !u ? 0 : /^(k|thousand)/.test(u) ? 1e3 : /^(m|mm|mil|million)/.test(u) ? 1e6 : /^(b|bn|bil|billion)/.test(u) ? 1e9 : /^(t|tn|trillion)/.test(u) ? 1e12 : 0;
+  const re = /(\d[\d,.]*)\s*(thousand|million|billion|trillion|mil|bil|mm|bn|tn|k|m|b|t)?/g;
+  const nums = []; let m;
+  while ((m = re.exec(t))) {
+    let n = m[1];
+    // "1,500,000" / "1.500.000" → thousands separators; "1,5" → decimal comma
+    if (/^\d{1,3}([,.]\d{3})+$/.test(n)) n = n.replace(/[,.]/g, "");
+    else n = n.replace(/,/g, ".").replace(/\.(?=.*\.)/g, "");
+    const v = parseFloat(n);
+    if (!isNaN(v)) nums.push({ v, unit: unitOf(m[2]) });
+  }
+  if (!nums.length) return null;
+  const lastUnit = [...nums].reverse().find(x => x.unit)?.unit || 0;   // "100-500M" → M applies to both
+  const vals = nums.slice(0, 2).map(x => {
+    const unit = x.unit || lastUnit;
+    if (unit) return x.v * unit;
+    return x.v < 1000 ? x.v * 1e6 : x.v;                              // bare "250" → $250M
+  });
+  const amount = vals.length === 2 && /\d\s*(-|–|to|and)\s*\$?\s*\d/.test(t) ? (vals[0] + vals[1]) / 2 : vals[0];
+  return amount > 0 ? amount : null;
+}
+const fmtRev = n => n >= 1e9 ? "$" + +(n / 1e9).toFixed(2) + "B" : n >= 1e6 ? "$" + +(n / 1e6).toFixed(1) + "M" : n >= 1e3 ? "$" + +(n / 1e3).toFixed(0) + "K" : "$" + Math.round(n);
+const tierFor = amount => CONFIG.revenueTiers.find(t => amount >= t.min && amount < t.max);
+
+const revInput = $("#revenue"), revHint = $("#revHint");
+function updateRevenue(){
+  const amount = parseRevenue(revInput.value);
+  const tier = amount != null ? tierFor(amount) : null;
+  state.revenue = tier ? tier.id : null;
+  state.revenueAmount = amount;
+  revHint.innerHTML = "";
+  if (tier) {                                   // live confirmation of how the app read it
+    revHint.append("We'll read this as ");
+    const s1 = document.createElement("strong"); s1.textContent = fmtRev(amount); revHint.append(s1, " · range ");
+    const s2 = document.createElement("strong"); s2.textContent = tier.label; revHint.append(s2);
+  } else if (revInput.value.trim()) {
+    revHint.textContent = "Add a number, e.g. $250M or 1.5B";
+  }
+  if (tier) clearErr("revenue");
+}
+revInput.addEventListener("input", updateRevenue);
+
+const solWrap = $("#solutions");
+CONFIG.solutions.forEach(s => {
+  const b = pill(s.label);
+  b.onclick = () => {
+    state.solutions.has(s.id) ? state.solutions.delete(s.id) : state.solutions.add(s.id);
+    b.setAttribute("aria-pressed", state.solutions.has(s.id));
+    clearErr("solutions");
+    if (s.id === "other") {             // show / hide the "Other" text box
+      const on = state.solutions.has("other");
+      $("#otherBox").hidden = !on;
+      if (on) $("#otherNeeds").focus(); else clearErr("otherNeeds");
+    }
+  };
+  solWrap.appendChild(b);
+});
+
+document.querySelectorAll("[data-prov]").forEach(b => b.onclick = () => {
+  state.provider = b.dataset.prov;
+  document.querySelectorAll("[data-prov]").forEach(p => { const on = p === b; p.setAttribute("aria-pressed", on); p.setAttribute("aria-checked", on); });
+  clearErr("provider");
+  // "Yes" → ask for the provider's name; "No" → hide and clear it
+  const yes = state.provider === "yes";
+  $("#providerBox").hidden = !yes;
+  if (yes) $("#providerName").focus(); else { $("#providerName").value = ""; clearErr("providerName"); }
+});
+
+function pill(label){ const b = document.createElement("button"); b.type="button"; b.className="pill"; b.textContent=label; b.setAttribute("aria-pressed","false"); return b; }
+
+// Validation
+function setErr(key){ document.querySelector(`[data-f="${key}"]`)?.classList.add("has-err"); }
+function clearErr(key){ document.querySelector(`[data-f="${key}"]`)?.classList.remove("has-err"); }
+["firstName","lastName","company","email","otherNeeds","providerName"].forEach(k => $("#"+k).addEventListener("input", () => clearErr(k)));
+$("#email").addEventListener("input", () => { $("#emailErr").textContent = "Enter a valid work email"; });
+
+function validate(){
+  let first = null, ok = true;
+  const fail = (k, el) => { ok = false; setErr(k); if (!first) first = el; };
+  ["firstName","lastName","company"].forEach(k => { const el = $("#"+k); if (!el.value.trim()) fail(k, el); });
+  const em = $("#email"); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em.value.trim())) fail("email", em);
+  if (!indSel.value) fail("industry", indSel);
+  if (!state.revenue) fail("revenue", revInput);
+  if (!state.solutions.size) fail("solutions", solWrap.querySelector(".pill"));
+  const on = $("#otherNeeds"); if (state.solutions.has("other") && !on.value.trim()) fail("otherNeeds", on);
+  if (!state.provider) fail("provider", document.querySelector("[data-prov]"));
+  const pn = $("#providerName"); if (state.provider === "yes" && !pn.value.trim()) fail("providerName", pn);
+  if (first) { first.focus({preventScroll:true}); first.scrollIntoView({behavior:"smooth", block:"center"}); }
+  return ok;
+}
+
+// Pricing
+function calculate(){
+  const picked = CONFIG.solutions.filter(s => state.solutions.has(s.id));   // form order
+  const otherText = $("#otherNeeds").value.trim();
+  let low = 0, high = 0;
+  picked.forEach(s => { if (s.range) { low += s.range[0]; high += s.range[1]; } });
+  const priced = picked.filter(s => s.range);
+  const scoped = picked.filter(s => !s.range);
+  // Bar segments: each priced solution's share of the total (midpoint of its range)
+  const mids = priced.map(s => (s.range[0] + s.range[1]) / 2), totalMid = mids.reduce((a, b) => a + b, 0);
+  const segments = priced.map((s, i) => ({ color: s.color, share: totalMid ? mids[i] / totalMid : 0, label: s.label }));
+  const deliverables = picked.map(s => {
+    const g = s.get.slice();
+    if (s.id === "other") g[1] = otherText || SCOPED;
+    return { color: s.color, get: g };
+  });
+  const bar = CONFIG.revenueTiers.find(t => t.id === state.revenue).bar;
+  return { low, high, picked, priced, scoped, segments, deliverables, bar, otherText };
+}
+
+function render(q){
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // 1 · What we heard
+  const company = $("#company").value.trim();
+  const industry = indSel.selectedOptions[0] ? indSel.selectedOptions[0].text : "";
+  $("#sumCompany").textContent = [company, industry, fmtRev(state.revenueAmount) + " Revenue"].filter(Boolean).join(" | ");
+  $("#sumReqs").textContent = q.picked.map(s => s.id === "other" && q.otherText ? `Other (${q.otherText})` : s.label).join(", ");
+  $("#sumProvider").textContent = state.provider === "yes" ? ($("#providerName").value.trim() || "Yes") : "None";
+
+  // 2 · Deliverables
+  const ul = $("#benefits"); ul.innerHTML = "";
+  q.deliverables.forEach(d => {
+    const li = el("li"), sw = el("span", "sw"), box = el("div");
+    sw.style.background = d.color; sw.setAttribute("aria-hidden", "true");
+    const [t1, s1, t2, s2, t3, s3] = d.get;
+    box.append(el("p", "d-title", t1));
+    if (s1) box.append(el("p", "d-sub", s1));
+    [[t2, s2], [t3, s3]].forEach(([t, st]) => { if (t) box.append(el("p", "d-t", t)); if (st) box.append(el("p", "d-sub", st)); });
+    li.append(sw, box); ul.appendChild(li);
+  });
+
+  // 3 · Estimated investment
+  $("#amount").textContent = !q.high ? "Custom quote" : q.low === q.high ? fmt(q.low) : `${fmt(q.low)} – ${fmt(q.high)}`;
+  const track = $("#track"); track.innerHTML = "";
+  const left = CONFIG.barStart, span = CONFIG.barEnd - CONFIG.barStart;   // 10% white · colors · 10% white
+  const segs = q.segments.length ? q.segments : [{ color: "#97a3b3", share: 1 }];   // only unpriced picks → neutral bar
+  let x = left;
+  segs.forEach(sg => {
+    const d = el("div", "seg"); d.style.background = sg.color; d.style.left = left + "%"; d.style.width = "0";
+    const target = { l: x, w: span * sg.share }; x += target.w;
+    track.appendChild(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => { d.style.left = target.l + "%"; d.style.width = target.w + "%"; }));
+  });
+  const scopedNames = q.scoped.map(s => s.label);
+  const names = scopedNames.length > 1 ? scopedNames.slice(0, -1).join(", ") + " and " + scopedNames.slice(-1) : scopedNames[0];
+  $("#note").textContent = (q.scoped.length && q.high
+      ? `${names} ${scopedNames.length > 1 ? "are" : "is"} scoped on your consultation call and not included in the range above. `
+      : "") + CONFIG.disclaimer;
+
+  // Button link (ctaMode "link"), or fallback when the meeting section can't be reached ("scroll")
+  const cta = $("#ctaBtn");
+  try {
+    const u = new URL(CONFIG.consultationUrl);
+    if (CONFIG.ctaAddUtm) u.searchParams.set("utm_source", "instant-quote");
+    cta.href = u.toString();
+  } catch(_) {
+    console.warn("[goodlab-quote] CONFIG.consultationUrl must be a full https:// URL");
+    cta.href = "#" + CONFIG.meetingSectionId;
+  }
+}
+
+function lead(q){
+  return {
+    firstName: $("#firstName").value.trim(), lastName: $("#lastName").value.trim(),
+    company: $("#company").value.trim(), email: $("#email").value.trim(),
+    industry: indSel.value,                                          // HubSpot value, e.g. "MACHINERY"
+    industryLabel: indSel.selectedOptions[0] ? indSel.selectedOptions[0].text : "",
+    revenue: CONFIG.revenueTiers.find(t=>t.id===state.revenue).label,  // range, for analytics
+    revenueText: revInput.value.trim(),                                // what they typed → HubSpot
+    solutions: CONFIG.solutions.filter(s=>state.solutions.has(s.id)).map(s=>s.label),
+    solutionValues: CONFIG.solutions.filter(s=>state.solutions.has(s.id)).map(s=>s.hsValue),
+    otherNeeds: state.solutions.has("other") ? $("#otherNeeds").value.trim() : "",
+    provider: state.provider === "yes" ? "true" : state.provider === "no" ? "false" : "",
+    providerName: state.provider === "yes" ? $("#providerName").value.trim() : "",
+    estimateLow: q.low, estimateHigh: q.high,
+    tracking: trackingParams(),
+    page: PARENT_PAGE, submittedAt: new Date().toISOString()
+  };
+}
+
+// Send to HubSpot. Returns { status: "ok" | "fixable" | "error" | "skipped", errors: [...] }
+async function sendToHubspot(d){
+  if (!HUBSPOT.enabled) {            // no form connected yet (portalId / formId empty)
+    console.info("[goodlab-quote] HubSpot not connected — set portalId and formId in the HUBSPOT block to start saving leads.");
+    return { status: "skipped", errors: [] };
+  }
+  const payload = {
+    submittedAt: String(Date.now()),
+    fields: HUBSPOT.buildFields(d),
+    context: Object.assign({ pageUri: PARENT_PAGE || location.href, pageName: HUBSPOT.pageName }, HUTK ? { hutk: HUTK } : {}),
+  };
+  if (HUBSPOT.consent) payload.legalConsentOptions = HUBSPOT.consent;
+  try {
+    const r = await fetch(HUBSPOT.endpoint(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    let body = {}; try { body = await r.json(); } catch(_){}
+    if (r.ok) return { status: "ok", errors: [] };
+    const errors = body.errors || [];
+    console.error("[goodlab-quote] HubSpot rejected the submission", r.status, body.message || "");
+    errors.forEach(e => console.error("[goodlab-quote] HubSpot " + (e.errorType || "error") + ": " + (e.message || "")));
+    // Errors the visitor can fix → show on the form and stop.
+    if (errors.some(e => /EMAIL/.test(e.errorType || ""))) return { status: "fixable", errors };
+    return { status: "error", errors };
+  } catch(err) {
+    console.error("[goodlab-quote] HubSpot request failed", err);
+    return { status: "error", errors: [] };
+  }
+}
+
+$("#quote").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("#formErr").classList.remove("show");
+  if (!validate()) return;
+  const btn = $("#submitBtn"); btn.disabled = true;
+  const label = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span><span>Calculating…</span>';
+  const restore = () => { btn.disabled = false; btn.innerHTML = label; };
+  const q = calculate(), data = lead(q);
+
+  const [hs] = await Promise.all([ sendToHubspot(data), new Promise(r => setTimeout(r, 650)) ]);
+
+  if (hs.status === "fixable") {
+    const blocked = hs.errors.some(x => x.errorType === "BLOCKED_EMAIL" || x.errorType === "FORM_BLOCKED_EMAIL");
+    $("#emailErr").textContent = blocked ? "Please use your work email address" : "Enter a valid work email";
+    setErr("email"); $("#email").focus();
+    restore(); return;
+  }
+  if (hs.status === "error" && !HUBSPOT.showQuoteOnError) {
+    $("#formErr").textContent = "Something went wrong sending your details. Please try again in a moment.";
+    $("#formErr").classList.add("show");
+    restore(); return;
+  }
+
+  // Analytics event for the parent page (GTM / dataLayer)
+  toParent({ type: "goodlab-quote-submitted", lead: { solutions: data.solutions, revenue: data.revenue, estimateLow: q.low, estimateHigh: q.high, hubspot: hs.status } });
+  track("goodlab_quote_submitted", { solutions: data.solutions.join(", "), revenue: data.revenue, estimate_low: q.low, estimate_high: q.high, hubspot_status: hs.status });
+
+  render(q);
+  $("#quote").style.display = "none";
+  $("#result").classList.add("show");
+  restore();
+  if (EMBEDDED) { toParent({ type: "goodlab-quote-scrolltop" }); window.scrollTo({ top: 0 }); }
+  else scrollBelowNav($("#result"), document);   // pasted directly: scroll to the result, not the page top
+});
+
+// "Schedule a free consultation" → scroll to #meetingSectionId on the Webflow page.
+//  1. Section reachable from here (app pasted in a Code Embed, or same-domain iframe): scroll directly.
+//  2. App in a Netlify iframe: ask webflow-embed.html to scroll (it confirms the section exists
+//     with the "goodlab-quote-config" message).
+//  3. Neither: the link opens CONFIG.consultationUrl.
+let ctaScroll = false;
+window.addEventListener("message", e => {
+  if (e.source !== parent) return;
+  if (PARENT_ORIGIN !== "*" && e.origin !== PARENT_ORIGIN) return;
+  const d = e.data || {};
+  if (d.type === "goodlab-quote-config") ctaScroll = !!d.ctaScroll;
+});
+toParent({ type: "goodlab-quote-ready" }); // asks the embed for its config
+
+$("#ctaBtn").addEventListener("click", e => {
+  if (CONFIG.ctaMode !== "scroll") {   // V3: plain link → consultationUrl (opens in the same tab, outside the iframe)
+    track("goodlab_quote_consultation_click");
+    return;
+  }
+  const doc = pageDoc();
+  const target = doc && doc.getElementById(CONFIG.meetingSectionId);
+  if (target) {                      // 1
+    e.preventDefault();
+    scrollBelowNav(target, doc);
+    track("goodlab_quote_consultation_click");
+    return;
+  }
+  if (EMBEDDED && ctaScroll) {       // 2
+    e.preventDefault();
+    toParent({ type: "goodlab-quote-cta" });
+    return;
+  }
+  // 3 — normal link → consultationUrl
+});
+
+$("#againBtn").onclick = () => {
+  $("#result").classList.remove("show");
+  $("#quote").style.display = "";
+  if (EMBEDDED) toParent({ type: "goodlab-quote-scrolltop" });
+  else scrollBelowNav($("#quote"), document);
+};
+
+// Auto-height for the Webflow iframe.
+// Measure the content itself (not documentElement.scrollHeight, which never drops below the iframe's current height).
+const postHeight = () => toParent({ type: "goodlab-quote-height", height: Math.ceil(document.body.getBoundingClientRect().height) });
+new ResizeObserver(postHeight).observe(document.body);
+window.addEventListener("load", postHeight);
+</script>
+</body>
+</html>
